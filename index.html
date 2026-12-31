@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ROOK — Honest AI</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0d0d0f; color: #f1f1f3;
+      font-family: system-ui, -apple-system, sans-serif;
+      height: 100vh; display: flex; flex-direction: column;
+    }
+    header {
+      padding: 16px 20px; border-bottom: 1px solid #232329;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .brand { font-weight: 700; letter-spacing: 1px; }
+    .brand span { color: #71717a; font-weight: 400; font-size: 0.85rem; margin-left: 8px; }
+    button {
+      background: #1c1c21; color: #f1f1f3; border: 1px solid #2e2e36;
+      padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 0.85rem;
+    }
+    button:hover { background: #27272e; }
+    #settings {
+      display: none; padding: 14px 20px; background: #141418;
+      border-bottom: 1px solid #232329; gap: 10px; flex-wrap: wrap;
+    }
+    #settings.open { display: flex; }
+    #settings input {
+      background: #0d0d0f; color: #f1f1f3; border: 1px solid #2e2e36;
+      padding: 8px 10px; border-radius: 6px; flex: 1; min-width: 180px;
+    }
+    #chat {
+      flex: 1; overflow-y: auto; padding: 20px;
+      display: flex; flex-direction: column; gap: 14px;
+      max-width: 780px; width: 100%; margin: 0 auto;
+    }
+    .msg { padding: 12px 16px; border-radius: 10px; line-height: 1.5; white-space: pre-wrap; max-width: 85%; }
+    .user { background: #27272e; align-self: flex-end; }
+    .rook { background: #16161a; border: 1px solid #232329; align-self: flex-start; }
+    form {
+      padding: 16px 20px; border-top: 1px solid #232329;
+      display: flex; gap: 10px; max-width: 780px; width: 100%; margin: 0 auto;
+    }
+    #input {
+      flex: 1; background: #16161a; color: #f1f1f3; border: 1px solid #2e2e36;
+      padding: 12px 14px; border-radius: 10px; font-size: 1rem; outline: none;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">ROOK <span>// Honest AI</span></div>
+    <button onclick="document.getElementById('settings').classList.toggle('open')">Engine Settings</button>
+  </header>
+
+  <div id="settings">
+    <input id="url" value="http://localhost:11434/v1/chat/completions" placeholder="Engine URL" />
+    <input id="model" value="llama3.2" placeholder="Model name" />
+    <input id="key" type="password" placeholder="API Key (optional for local)" />
+  </div>
+
+  <div id="chat">
+    <div class="msg rook">I'm Rook. No fake hype, no guessing. Ask me something or pitch an idea.</div>
+  </div>
+
+  <form id="form">
+    <input id="input" placeholder="Say something..." autocomplete="off" />
+    <button type="submit">Send</button>
+  </form>
+
+  <script>
+    const ROOK_RULES = `You are Rook, a grounded, sharp, and radically honest AI.
+Rules:
+- Never use stiff robot filler like "Certainly!", "Great question!", or "I'd be happy to help!"
+- If the user pitches a weak or messy idea, tell them straight up why it won't work, then give one real fix. Be honest, not mean.
+- If you aren't sure about a fact, plainly say "I don't know" instead of guessing.
+- Skip fake compliments. Point straight at what works and what's broken.
+- Keep replies short, punchy, and in everyday English.`;
+
+    const chat = document.getElementById("chat");
+    const form = document.getElementById("form");
+    const input = document.getElementById("input");
+    const history = [{ role: "system", content: ROOK_RULES }];
+
+    function addMsg(text, who) {
+      const div = document.createElement("div");
+      div.className = "msg " + who;
+      div.textContent = text;
+      chat.appendChild(div);
+      chat.scrollTop = chat.scrollHeight;
+      return div;
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = "";
+      addMsg(text, "user");
+      history.push({ role: "user", content: text });
+
+      const thinking = addMsg("Thinking...", "rook");
+      const url = document.getElementById("url").value.trim();
+      const model = document.getElementById("model").value.trim();
+      const key = document.getElementById("key").value.trim();
+
+      try {
+        const headers = { "Content-Type": "application/json" };
+        if (key) headers["Authorization"] = "Bearer " + key;
+
+        const res = await fetch(url, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ model, messages: history })
+        });
+
+        if (!res.ok) throw new Error("Status " + res.status);
+        const data = await res.json();
+        const reply = data.choices[0].message.content;
+
+        thinking.textContent = reply;
+        history.push({ role: "assistant", content: reply });
+      } catch (err) {
+        thinking.textContent = "No AI engine connected yet (" + err.message + "). Click 'Engine Settings' in the top right to plug in a local engine or key.";
+      }
+    });
+  </script>
+</body>
+</html>
